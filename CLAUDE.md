@@ -25,6 +25,11 @@ All text i GUI, PDF och loggar är på svenska. Byggt 2026-12-13, med inspiratio
 - Publicering: GitHub-repot `Hackla86/ha-arbetstid`. Användaren pushar själv med `env -u SSH_ASKPASS git push origin main`
   (KWallet/ksshaskpass svarar annars med en gammal token). Token skrivs aldrig i chatten eller i filer.
 
+## Status
+- 2026-12-13: 0.1.0 pushad till GitHub. Användaren installerar i HA.
+- E-post: iCloud fungerade inte för användaren, så hen bytte till Gmail (smtp.gmail.com:587 STARTTLS + applösenord).
+  Testmejlet är ännu inte bekräftat, och inte heller sensorerna/händelsen mot riktig HA.
+
 ## Idéer / nästa steg (inte beställt)
 - Påminnelse via HA-notis om man glömt checka ut eller in.
 - Automatisk in-/utcheckning via zon (person-entitet) eller NFC.
