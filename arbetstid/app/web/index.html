@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Arbetstid</title>
+  <link rel="stylesheet" href="static/style.css?v={{VERSION}}">
+</head>
+<body>
+  <main id="app">
+    <!-- IDAG -->
+    <section class="page active" id="page-today">
+      <header class="page-head">
+        <div>
+          <div class="eyebrow" id="todayDate"></div>
+          <h1>Idag</h1>
+        </div>
+        <div class="head-stat"><span id="clockNow"></span></div>
+      </header>
+      <div id="warning" class="banner warn" hidden></div>
+      <div id="holiday" class="banner info" hidden></div>
+
+      <div class="punch-wrap">
+        <button id="punch" class="punch in" type="button">
+          <span class="punch-label" id="punchLabel">Checka in</span>
+          <span class="punch-timer" id="punchTimer">0:00</span>
+          <span class="punch-sub" id="punchSub"></span>
+        </button>
+        <button class="link" id="punchOther" type="button">Ange annan tid</button>
+      </div>
+
+      <div class="group-title">Jobb</div>
+      <div class="chips" id="jobChips"></div>
+
+      <div class="stats">
+        <div class="stat"><span class="stat-k">Idag</span><span class="stat-v" id="sToday">0:00</span></div>
+        <div class="stat"><span class="stat-k">Veckan</span><span class="stat-v" id="sWeek">0:00</span><span class="stat-s" id="sWeekN"></span></div>
+        <div class="stat"><span class="stat-k">Flex</span><span class="stat-v" id="sFlex">±0:00</span></div>
+      </div>
+
+      <div class="group-title">Dagens pass</div>
+      <div class="list" id="todayEntries"></div>
+
+      <div class="group-title">Vad har du gjort idag? <span class="muted">(valfritt)</span></div>
+      <div class="card">
+        <textarea id="todayNote" rows="3" placeholder="Skriv en beskrivning av dagen…"></textarea>
+        <div class="row-between small">
+          <label class="inline">Frånvaro
+            <select id="todayAbsence"></select>
+          </label>
+          <span class="muted" id="noteSaved"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- HISTORIK -->
+    <section class="page" id="page-history">
+      <header class="page-head"><h1>Historik</h1>
+        <button class="btn small" id="addEntryBtn" type="button">+ Pass</button>
+      </header>
+      <div class="segmented" id="histKind">
+        <button data-kind="week" class="active">Vecka</button>
+        <button data-kind="month">Månad</button>
+      </div>
+      <div class="period-nav">
+        <button class="nav-arrow" id="histPrev" type="button" aria-label="Föregående">‹</button>
+        <div class="period-title" id="histTitle"></div>
+        <button class="nav-arrow" id="histNext" type="button" aria-label="Nästa">›</button>
+      </div>
+      <div class="summary" id="histSummary"></div>
+      <div id="histDays"></div>
+    </section>
+
+    <!-- RAPPORT -->
+    <section class="page" id="page-report">
+      <header class="page-head"><h1>Rapport</h1></header>
+      <div class="segmented" id="repKind">
+        <button data-kind="week" class="active">Vecka</button>
+        <button data-kind="month">Månad</button>
+      </div>
+      <div class="period-nav">
+        <button class="nav-arrow" id="repPrev" type="button" aria-label="Föregående">‹</button>
+        <div class="period-title" id="repTitle"></div>
+        <button class="nav-arrow" id="repNext" type="button" aria-label="Nästa">›</button>
+      </div>
+      <div class="card form">
+        <label>Jobb
+          <select id="repJob"></select>
+        </label>
+      </div>
+      <div class="summary" id="repSummary"></div>
+      <div class="card form">
+        <div class="btn-row">
+          <a class="btn" id="repView" target="_blank" rel="noopener">Visa PDF</a>
+          <a class="btn" id="repDownload">Ladda ner</a>
+        </div>
+        <label>Skicka till
+          <input id="repTo" type="email" multiple placeholder="namn@exempel.se">
+        </label>
+        <button class="btn primary" id="repSend" type="button">Skicka med mejl</button>
+        <div class="muted small" id="repMailHint"></div>
+      </div>
+    </section>
+
+    <!-- INSTÄLLNINGAR -->
+    <section class="page" id="page-settings">
+      <header class="page-head"><h1>Inställningar</h1></header>
+
+      <div class="group-title">Jobb (etiketter)</div>
+      <div class="list" id="jobList"></div>
+      <button class="btn" id="addJob" type="button">+ Nytt jobb</button>
+
+      <div class="group-title">Normal arbetstid</div>
+      <div class="card form">
+        <div class="weekdays" id="normalHours"></div>
+        <label class="toggle-row">Svenska helgdagar är lediga (normaltid 0, räknas som helg i OB)
+          <input type="checkbox" id="setHolidays">
+        </label>
+        <label>Räkna flex från datum <span class="muted">(tomt = första passet)</span>
+          <input type="date" id="setFlexStart">
+        </label>
+        <label>Ingående flexsaldo (timmar)
+          <input type="number" step="0.25" id="setFlexInitial">
+        </label>
+        <label>Varna om incheckad längre än (timmar, 0 = av)
+          <input type="number" step="1" min="0" id="setLongWarn">
+        </label>
+      </div>
+
+      <div class="group-title">OB-tillägg</div>
+      <div class="muted small pad">Reglerna gäller i ordning – en minut räknas bara i den första regeln som passar. Till 00:00 betyder midnatt.</div>
+      <div id="obRules"></div>
+      <button class="btn" id="addOb" type="button">+ Ny OB-regel</button>
+
+      <div class="group-title">E-post</div>
+      <div class="card form">
+        <label>Ditt namn i rapporten <input id="setName" placeholder="t.ex. Anna Andersson"></label>
+        <label>Mottagare <input id="setMailTo" placeholder="lon@foretaget.se, jag@icloud.com"></label>
+        <label>SMTP-server <input id="setHost" placeholder="smtp.gmail.com / smtp.mail.me.com"></label>
+        <div class="two">
+          <label>Port <input id="setPort" type="number"></label>
+          <label>Säkerhet
+            <select id="setSec">
+              <option value="starttls">STARTTLS (587)</option>
+              <option value="ssl">SSL/TLS (465)</option>
+              <option value="none">Ingen</option>
+            </select>
+          </label>
+        </div>
+        <label>Användare <input id="setUser" autocomplete="off"></label>
+        <label>Lösenord <span class="muted">(app-specifikt lösenord)</span>
+          <input id="setPass" type="password" autocomplete="new-password"></label>
+        <label>Avsändare <span class="muted">(tomt = användaren)</span> <input id="setFrom"></label>
+        <button class="btn" id="testMail" type="button">Skicka testmejl (denna vecka)</button>
+      </div>
+
+      <div class="group-title">Automatiska rapporter</div>
+      <div class="card form">
+        <label class="toggle-row">Skicka förra veckan varje måndag <input type="checkbox" id="setAutoWeek"></label>
+        <label class="toggle-row">Skicka förra månaden den 1:a <input type="checkbox" id="setAutoMonth"></label>
+        <div class="two">
+          <label>Klockan <input type="time" id="setAutoTime"></label>
+          <label>Jobb <select id="setAutoJob"></select></label>
+        </div>
+      </div>
+
+      <div class="group-title">Home Assistant</div>
+      <div class="card form">
+        <label class="toggle-row">Visa sensorer i HA (status, idag, vecka, månad, flex)
+          <input type="checkbox" id="setSensors"></label>
+        <div class="muted small">Checka in/ut från automationer, NFC-taggar eller knappar med händelsen
+          <code>arbetstid</code>, t.ex. <code>action: checka_in</code>, <code>checka_ut</code>, <code>vaxla</code>
+          eller <code>byt_jobb</code> med <code>jobb: Namn</code>. Se Dokumentation.</div>
+      </div>
+
+      <div class="card form">
+        <button class="btn primary" id="saveSettings" type="button">Spara inställningar</button>
+      </div>
+
+      <div class="group-title">Data</div>
+      <div class="card form">
+        <div class="btn-row">
+          <a class="btn" href="api/export.csv">Exportera CSV</a>
+          <a class="btn" href="api/export.json">Exportera allt (JSON)</a>
+        </div>
+        <div class="muted small">All historik sparas i tilläggets databas och följer med i Home Assistants säkerhetskopior.</div>
+      </div>
+
+      <div class="group-title">Logg</div>
+      <div class="list small" id="logList"></div>
+      <div class="muted small pad center">Arbetstid {{VERSION}}</div>
+    </section>
+  </main>
+
+  <nav class="tabbar" id="tabbar">
+    <button data-page="today" class="active"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Idag</button>
+    <button data-page="history"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Historik</button>
+    <button data-page="report"><svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>Rapport</button>
+    <button data-page="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Inställningar</button>
+  </nav>
+
+  <div class="sheet-backdrop" id="sheetBackdrop" hidden>
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="sheet-head">
+        <button class="link" id="sheetCancel" type="button">Avbryt</button>
+        <div class="sheet-title" id="sheetTitle"></div>
+        <button class="link strong" id="sheetOk" type="button">Spara</button>
+      </div>
+      <div class="sheet-body" id="sheetBody"></div>
+    </div>
+  </div>
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="static/app.js?v={{VERSION}}"></script>
+</body>
+</html>
