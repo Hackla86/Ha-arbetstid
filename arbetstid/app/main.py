@@ -17,7 +17,7 @@ from .ha_client import HAClient
 from .service import Service, ServiceError
 from .settings import SettingsStore
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 WEB_DIR = os.path.join(os.path.dirname(__file__), "web")
 INGRESS_IPS = {"172.30.32.2", "127.0.0.1", "::1"}
 
@@ -79,6 +79,11 @@ async def post_checkout(request):
     brk = b.get("break_min")
     e = await _svc(request).check_out(b.get("at") or None, int(brk) if brk not in (None, "") else None)
     return web.json_response(e)
+
+
+async def post_break(request):
+    b = await _body(request)
+    return web.json_response(await _svc(request).add_break(b.get("minutes")))
 
 
 async def post_switch(request):
@@ -221,6 +226,7 @@ def create_app(data_dir: str | None = None) -> web.Application:
     r.add_get("/api/status", get_status)
     r.add_post("/api/checkin", post_checkin)
     r.add_post("/api/checkout", post_checkout)
+    r.add_post("/api/break", post_break)
     r.add_post("/api/switch", post_switch)
     r.add_post("/api/select_job", post_select_job)
     r.add_get("/api/period", get_period)

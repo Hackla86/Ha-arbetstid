@@ -128,3 +128,64 @@ def test_settings_mask_password(tmp_path):
     assert s["smtp_password"] == "hemligt"
     assert s.mail_recipients() == ["a@b.se", "c@d.se"]
     assert s.update({"mail_to": "inte en adress"})
+
+
+def test_round_time():
+    d = datetime(2026, 12, 9, 16, 7)
+    assert calc.round_time(d, 15) == datetime(2026, 12, 9, 16, 0)
+    assert calc.round_time(d.replace(minute=8), 15) == datetime(2026, 12, 9, 16, 15)
+    assert calc.round_time(d.replace(hour=23, minute=55), 15) == datetime(2026, 12, 10, 0, 0)
+    assert calc.round_time(d, 0) == d
+
+
+def test_checkout_rounding_and_toggle(tmp_path):
+    t = datetime(2026, 12, 9, 7, 0)
+    svc = make(tmp_path, t)
+    run(svc.check_in())
+    svc.now = lambda: datetime(2026, 12, 9, 16, 8)
+    e = run(svc.check_out())
+    assert e["stop"] == "2026-12-09T16:15"  # närmaste kvart (standard)
+    # Checkar in igen innan den avrundade tiden – fortsätter där förra passet slutade
+    svc.now = lambda: datetime(2026, 12, 9, 16, 10)
+    e = run(svc.check_in())
+    assert e["start"] == "2026-12-09T16:15"
+    svc.now = lambda: datetime(2026, 12, 9, 17, 7)
+    assert run(svc.check_out())["stop"] == "2026-12-09T17:00"
+    # Avstängd
+    assert svc.settings.update({"round_min": 0}) == []
+    svc.now = lambda: datetime(2026, 12, 10, 7, 0)
+    run(svc.check_in())
+    svc.now = lambda: datetime(2026, 12, 10, 16, 8)
+    assert run(svc.check_out())["stop"] == "2026-12-10T16:08"
+    # Ange annan tid avrundas aldrig
+    svc.settings.update({"round_min": 15})
+    svc.now = lambda: datetime(2026, 12, 11, 7, 0)
+    run(svc.check_in())
+    svc.now = lambda: datetime(2026, 12, 11, 17, 0)
+    assert run(svc.check_out("2026-12-11T16:08"))["stop"] == "2026-12-11T16:08"
+    assert svc.settings.update({"round_min": 7}) != []
+
+
+def test_quick_break_backwards(tmp_path):
+    t = datetime(2026, 12, 9, 7, 0)
+    svc = make(tmp_path, t)
+    job = svc.save_job({"name": "Elfirman", "break_min": 45})
+    run(svc.select_job(job["id"]))
+    with pytest.raises(ServiceError):
+        run(svc.add_break(30))  # inte incheckad
+    run(svc.check_in())
+    svc.now = lambda: t + timedelta(minutes=20)
+    with pytest.raises(ServiceError):
+        run(svc.add_break(30))  # skulle börja före passet
+    svc.now = lambda: datetime(2026, 12, 9, 12, 0)
+    r = run(svc.add_break(30))
+    assert (r["break_from"], r["break_to"], r["break_min"]) == ("2026-12-09T11:30", "2026-12-09T12:00", 30)
+    svc.now = lambda: datetime(2026, 12, 9, 14, 0)
+    assert run(svc.add_break(15))["break_min"] == 45
+    svc.now = lambda: datetime(2026, 12, 9, 16, 0)
+    e = run(svc.check_out())
+    assert e["break_min"] == 45  # registrerad rast behålls, förvald läggs inte till
+    run(svc.handle_event({"action": "checka_in"}))
+    svc.now = lambda: datetime(2026, 12, 9, 17, 0)
+    run(svc.handle_event({"action": "rast", "minuter": 15}))
+    assert svc.store.running()["break_min"] == 15

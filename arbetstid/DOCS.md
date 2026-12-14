@@ -13,11 +13,13 @@ Stämpla in och ut, redigera tider i efterhand, skriv vad du gjort och skicka f�
 - Valt jobb ligger kvar till nästa dag tills du väljer ett annat.
 - Väljer du ett annat jobb medan du är incheckad kan du antingen byta nu (checka ut och in på det nya) eller ändra det pågående passet.
 - **Ange annan tid** används om du glömde stämpla.
+- Utcheckningen avrundas till närmaste kvart (16:07 → 16:00, 16:08 → 16:15). Du kan ändra eller stänga av det under *Inställningar → Normal arbetstid*. *Ange annan tid* avrundas inte.
+- **Rast**: när du är incheckad finns knapparna 15/30/45 min och 1 tim. Tryck när rasten är *slut*, så räknas den bakåt (30 min kl. 12:00 = rast 11:30–12:00). Flera tryck läggs ihop. Har du registrerat en rast dras inte jobbets förvalda rast av vid utcheckningen.
 - Beskrivningen sparas automatiskt. Frånvaro (semester, sjuk, VAB, ledig, komp) gör att dagen inte räknas med i normaltiden.
 
 ## Historik
 - Bläddra per vecka eller månad. Tryck på en dag för att ändra beskrivning och frånvaro eller lägga till pass.
-- Tryck på ett pass för att ändra start, slut, rast och jobb, eller ta bort det. Pass över midnatt fungerar.
+- Tryck på ett pass för att ändra start, slut, rast, jobb och dagens anteckning, eller ta bort det. Pass över midnatt fungerar.
 
 ## Beräkningar
 - **Arbetad tid** = slut − start − rast. Sommartidsomställningen räknas med.
@@ -52,8 +54,9 @@ script:
     sequence:
       - event: arbetstid
         event_data:
-          action: vaxla      # checka_in | checka_ut | vaxla | byt_jobb
+          action: vaxla      # checka_in | checka_ut | vaxla | byt_jobb | rast
           # jobb: Elfirman   # valfritt – vid checka_in och byt_jobb
+          # minuter: 30      # vid rast – rasten som just tog slut
 ```
 
 Skriptet kan sedan läggas som en knapp på instrumentpanelen eller köras av en NFC-tagg.

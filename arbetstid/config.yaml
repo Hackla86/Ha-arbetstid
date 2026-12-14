@@ -1,5 +1,5 @@
 name: Arbetstid
-version: "0.1.0"
+version: "0.2.0"
 slug: arbetstid
 description: Checka in och ut, redigera tider, flex, OB och rapporter via mejl
 url: https://github.com/Hackla86/ha-arbetstid

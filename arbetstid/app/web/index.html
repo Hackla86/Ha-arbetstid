@@ -29,6 +29,16 @@
         <button class="link" id="punchOther" type="button">Ange annan tid</button>
       </div>
 
+      <div id="breakRow" hidden>
+        <div class="group-title">Rast <span class="muted">(tryck när rasten är slut)</span></div>
+        <div class="break-btns" id="breakBtns">
+          <button type="button" data-brk="15">15 min</button>
+          <button type="button" data-brk="30">30 min</button>
+          <button type="button" data-brk="45">45 min</button>
+          <button type="button" data-brk="60">1 tim</button>
+        </div>
+      </div>
+
       <div class="group-title">Jobb</div>
       <div class="chips" id="jobChips"></div>
 
@@ -122,6 +132,15 @@
         <label>Ingående flexsaldo (timmar)
           <input type="number" step="0.25" id="setFlexInitial">
         </label>
+        <label>Avrunda vid utcheckning
+          <select id="setRound">
+            <option value="0">Av</option>
+            <option value="5">Närmaste 5 min</option>
+            <option value="10">Närmaste 10 min</option>
+            <option value="15">Närmaste kvart</option>
+            <option value="30">Närmaste halvtimme</option>
+          </select>
+        </label>
         <label>Varna om incheckad längre än (timmar, 0 = av)
           <input type="number" step="1" min="0" id="setLongWarn">
         </label>
@@ -170,7 +189,7 @@
           <input type="checkbox" id="setSensors"></label>
         <div class="muted small">Checka in/ut från automationer, NFC-taggar eller knappar med händelsen
           <code>arbetstid</code>, t.ex. <code>action: checka_in</code>, <code>checka_ut</code>, <code>vaxla</code>
-          eller <code>byt_jobb</code> med <code>jobb: Namn</code>. Se Dokumentation.</div>
+          eller <code>byt_jobb</code> med <code>jobb: Namn</code>, och <code>rast</code> med <code>minuter: 30</code>. Se Dokumentation.</div>
       </div>
 
       <div class="card form">

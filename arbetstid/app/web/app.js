@@ -115,6 +115,7 @@ function renderToday() {
   p.className = "punch " + (run ? "out" : "in");
   $("punchLabel").textContent = run ? "Checka ut" : "Checka in";
   const cur = jobById(run ? run.job_id : st.current_job);
+  $("breakRow").hidden = !run;
   $("punchSub").textContent = run ? `${cur ? cur.name + " · " : ""}sedan ${hhmm(run.start)}` : (cur ? cur.name : "");
   tick();
 
@@ -174,13 +175,25 @@ setInterval(tick, 1000);
 $("punch").onclick = async () => {
   const p = $("punch"); p.classList.add("busy");
   try {
-    if (S.status.running) await run(() => api("api/checkout", { body: {} }), "Utcheckad");
+    if (S.status.running) await run(() => api("api/checkout", { body: {} }), (r) => `Utcheckad ${hhmm(r.stop)}`);
     else await run(() => api("api/checkin", { body: {} }), "Incheckad");
     if (navigator.vibrate) navigator.vibrate(30);
   } catch (_) { /* visat */ }
   p.classList.remove("busy");
   refresh();
 };
+
+$("breakBtns").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-brk]"); if (!b || b.disabled) return;
+  b.disabled = true;
+  try {
+    await run(() => api("api/break", { body: { minutes: Number(b.dataset.brk) } }),
+      (r) => `Rast ${hhmm(r.break_from)}–${hhmm(r.break_to)} registrerad` + (r.break_min !== r.added_min ? ` (totalt ${r.break_min} min)` : ""));
+    if (navigator.vibrate) navigator.vibrate(30);
+  } catch (_) { /* visat */ }
+  b.disabled = false;
+  refresh();
+});
 
 $("punchOther").onclick = () => {
   const running = !!S.status.running;
@@ -246,7 +259,11 @@ function jobOptions(selected, includeArchived = false) {
     .map((j) => `<option value="${j.id}"${j.id === selected ? " selected" : ""}>${esc(j.name)}${j.archived ? " (arkiverat)" : ""}</option>`).join("");
 }
 let entryCache = {};
-function rememberEntries(days) { (days || []).forEach((d) => d.entries.forEach((e) => (entryCache[e.id] = e))); }
+const dayNotes = {};
+function rememberEntries(days) {
+  (days || []).forEach((d) => { dayNotes[d.date] = d.note || ""; d.entries.forEach((e) => (entryCache[e.id] = e)); });
+}
+const noteFor = (day) => (S.status && day === S.status.today ? S.status.today_note || "" : dayNotes[day] || "");
 
 function editEntry(id, day) {
   const e = id ? entryCache[id] || (S.status.today_summary.entries || []).find((x) => x.id === id) : null;
@@ -261,11 +278,17 @@ function editEntry(id, day) {
       <label>Slut ${e && e.running ? '<span class="muted">(tomt = pågår)</span>' : ""}<input type="datetime-local" id="eStop" value="${v.stop}"></label>
       <label>Rast (minuter)<input type="number" min="0" step="5" id="eBreak" value="${v.brk || 0}"></label>
       <div class="muted small" id="eCalc"></div>
+      <label>Anteckning för dagen <span class="muted">(valfritt)</span><textarea id="eNote" rows="3" placeholder="Vad gjorde du?">${esc(noteFor(v.start.slice(0, 10)))}</textarea></label>
       ${e ? '<button class="btn danger" id="eDelete" type="button">Ta bort pass</button>' : ""}
     </div>`, async () => {
     const body = { id: e ? e.id : null, job_id: $("eJob").value || null, start: $("eStart").value,
       stop: $("eStop").value || null, break_min: Number($("eBreak").value || 0) };
+    const note = $("eNote").value, day = body.start.slice(0, 10);
     await run(() => api("api/entry", { body }), "Sparat");
+    if (note !== noteFor(day)) {
+      await run(() => api("api/day", { body: { day, note } }));
+      dayNotes[day] = note;
+    }
     afterChange();
   });
   const calc = () => {
@@ -348,7 +371,7 @@ async function loadHistory() {
       <div class="day-head"><span class="day-name">${esc(d.weekday)} ${Number(d.date.slice(8))}/${Number(d.date.slice(5, 7))}${tags}</span>
         <span class="day-total">${hm(d.worked_min)}${diff}</span></div>
       ${d.entries.map(entryRow).join("")}
-      ${d.note ? `<div class="day-note">${esc(d.note)}</div>` : ""}
+      ${d.note ? `<div class="day-note">${esc(d.note)}</div>` : (d.date <= today ? `<div class="day-note add">+ Lägg till anteckning</div>` : "")}
     </div>`;
   }).join("") || `<div class="empty">Inga pass i perioden</div>`;
   $("histDays").querySelectorAll(".day").forEach((el) => {
@@ -410,6 +433,7 @@ async function loadSettings() {
   $("setFlexStart").value = v.flex_start || "";
   $("setFlexInitial").value = v.flex_initial_h;
   $("setLongWarn").value = v.long_shift_warn_h;
+  $("setRound").value = String(v.round_min ?? 15);
   renderOb(v.ob_rules);
   $("setName").value = v.mail_name; $("setMailTo").value = v.mail_to; $("setHost").value = v.smtp_host;
   $("setPort").value = v.smtp_port; $("setSec").value = v.smtp_security; $("setUser").value = v.smtp_user;
@@ -496,7 +520,7 @@ function collectSettings() {
   return {
     normal_hours: [...document.querySelectorAll("#normalHours input")].map((i) => Number(i.value || 0)),
     holidays: $("setHolidays").checked, flex_start: $("setFlexStart").value, flex_initial_h: Number($("setFlexInitial").value || 0),
-    long_shift_warn_h: Number($("setLongWarn").value || 0), ob_rules: obRules,
+    long_shift_warn_h: Number($("setLongWarn").value || 0), round_min: Number($("setRound").value || 0), ob_rules: obRules,
     mail_name: $("setName").value, mail_to: $("setMailTo").value, smtp_host: $("setHost").value.trim(),
     smtp_port: Number($("setPort").value || 587), smtp_security: $("setSec").value, smtp_user: $("setUser").value.trim(),
     smtp_password: $("setPass").value, mail_from: $("setFrom").value.trim(),

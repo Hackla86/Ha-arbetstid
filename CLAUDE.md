@@ -29,6 +29,9 @@ All text i GUI, PDF och loggar är på svenska. Byggt 2026-12-13, med inspiratio
 - 2026-12-13: 0.1.0 pushad till GitHub. Användaren installerar i HA.
 - E-post: iCloud fungerade inte för användaren, så hen bytte till Gmail (smtp.gmail.com:587 STARTTLS + applösenord).
   Testmejlet är ännu inte bekräftat, och inte heller sensorerna/händelsen mot riktig HA.
+- 2026-12-14: 0.2.0 – avrundning vid utcheckning (`round_min`, standard 15, 0 = av; gäller inte "annan tid" eller jobbyte),
+  rastknappar 15/30/45/60 som räknas bakåt från nu (`add_break`, `/api/break`, HA `action: rast`), anteckning i passdialogen.
+  Rasten sparas fortfarande bara som minuter per pass (inga rastintervall i databasen).
 
 ## Idéer / nästa steg (inte beställt)
 - Påminnelse via HA-notis om man glömt checka ut eller in.

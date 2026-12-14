@@ -21,6 +21,7 @@ DEFAULTS: dict = {
         {"name": "OB natt", "days": [0, 1, 2, 3, 4], "start": "00:00", "end": "06:00"},
     ],
     "long_shift_warn_h": 12,
+    "round_min": 15,
     "smtp_host": "",
     "smtp_port": 587,
     "smtp_security": "starttls",
@@ -96,6 +97,10 @@ def validate(raw: dict, base: dict) -> tuple[dict, list[str]]:
                     raise ValueError
             elif isinstance(default, bool):
                 val = bool(val)
+            elif key == "round_min":
+                val = int(val or 0)
+                if val not in (0, 5, 10, 15, 30):
+                    raise ValueError
             elif key in ("smtp_port", "auto_job"):
                 val = int(val or 0)
                 if key == "smtp_port" and not 0 < val < 65536:

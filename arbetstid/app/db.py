@@ -135,6 +135,10 @@ class Store:
         rows = self._q("SELECT * FROM entries WHERE stop IS NULL ORDER BY start DESC LIMIT 1")
         return rows[0] if rows else None
 
+    def last_stopped(self) -> dict | None:
+        rows = self._q("SELECT * FROM entries WHERE stop IS NOT NULL ORDER BY stop DESC LIMIT 1")
+        return rows[0] if rows else None
+
     def entries_between(self, first: date, last: date) -> list[dict]:
         return self._q("SELECT * FROM entries WHERE start >= ? AND start < ? ORDER BY start",
                        (first.isoformat(), date.fromordinal(last.toordinal() + 1).isoformat()))

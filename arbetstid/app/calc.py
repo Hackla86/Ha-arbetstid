@@ -21,6 +21,17 @@ def fmt(value: datetime) -> str:
     return value.replace(microsecond=0).isoformat(timespec="minutes")
 
 
+def round_time(value: datetime, step: int) -> datetime:
+    """Avrundar till närmaste hela 'step' minuter (t.ex. kvart: 16:07 -> 16:00, 16:08 -> 16:15)."""
+    if step <= 1:
+        return value
+    base = value.replace(second=0, microsecond=0)
+    total = base.hour * 60 + base.minute
+    rest = total % step
+    delta = -rest if rest * 2 < step else step - rest
+    return base + timedelta(minutes=delta)
+
+
 def minutes_between(start: datetime, stop: datetime, tz: ZoneInfo) -> int:
     """Verklig tid mellan två lokala tidpunkter (hanterar sommartid)."""
     # Samma tzinfo ger väggklockans skillnad i Python – räkna via UTC

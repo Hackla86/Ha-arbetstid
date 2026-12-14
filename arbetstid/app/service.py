@@ -90,7 +90,12 @@ class Service:
             if job_id and not self.store.job(job_id):
                 raise ServiceError("Jobbet finns inte")
             start = self._parse_time(at, "start") if at else self.now()
-            if start > self.now() + timedelta(minutes=1):
+            if not at:
+                # Föregående pass kan ha avrundats uppåt förbi "nu" – fortsätt i så fall där
+                last = self.store.last_stopped()
+                if last and start < calc.parse(last["stop"]) <= start + timedelta(minutes=30):
+                    start = calc.parse(last["stop"])
+            elif start > self.now() + timedelta(minutes=1):
                 raise ServiceError("Starttiden ligger i framtiden")
             self._check_overlap(start, None)
             entry = self.store.add_entry(job_id, calc.fmt(start), None, 0)
@@ -101,7 +106,14 @@ class Service:
         self.changed.set()
         return entry
 
-    async def check_out(self, at: str | None = None, break_min: int | None = None, source: str = "") -> dict:
+    def round_step(self) -> int:
+        try:
+            return max(0, int(self.settings["round_min"] or 0))
+        except (TypeError, ValueError):
+            return 0
+
+    async def check_out(self, at: str | None = None, break_min: int | None = None, source: str = "",
+                        rounding: bool = True) -> dict:
         async with self.lock:
             run = self.store.running()
             if not run:
@@ -110,7 +122,16 @@ class Service:
             start = calc.parse(run["start"])
             if stop <= start:
                 raise ServiceError("Sluttiden måste vara efter starttiden")
-            brk = self._default_break(run["job_id"], start.date(), run["id"]) if break_min is None else int(break_min)
+            if not at and rounding and self.round_step():
+                rounded = calc.round_time(stop, self.round_step())
+                if rounded > start:
+                    stop = rounded
+            if break_min is not None:
+                brk = int(break_min)
+            elif run["break_min"]:
+                brk = int(run["break_min"])  # rast registrerad under passet
+            else:
+                brk = self._default_break(run["job_id"], start.date(), run["id"])
             brk = max(0, min(brk, calc.minutes_between(start, stop, self.tz)))
             entry = self.store.update_entry(run["id"], stop=calc.fmt(stop), break_min=brk)
             worked = calc.minutes_between(start, stop, self.tz) - brk
@@ -129,8 +150,34 @@ class Service:
             return {"selected": job_id}
         if run["job_id"] == job_id:
             return {"selected": job_id}
-        await self.check_out(source=source)
+        await self.check_out(source=source, rounding=False)
         return await self.check_in(job_id, source=source)
+
+    async def add_break(self, minutes: int, source: str = "") -> dict:
+        """Registrerar en rast som just tagit slut: de senaste `minutes` minuterna fram till nu."""
+        try:
+            minutes = int(minutes)
+        except (TypeError, ValueError):
+            raise ServiceError("Ogiltig rast")
+        if not 1 <= minutes <= 600:
+            raise ServiceError("Ogiltig rast")
+        async with self.lock:
+            run = self.store.running()
+            if not run:
+                raise ServiceError("Du är inte incheckad")
+            now = self.now()
+            start = calc.parse(run["start"])
+            b_start = now - timedelta(minutes=minutes)
+            if b_start < start:
+                raise ServiceError(f"Rasten skulle börja {b_start:%H:%M}, före passets start {start:%H:%M}")
+            total = int(run["break_min"] or 0) + minutes
+            if total > calc.minutes_between(start, now, self.tz):
+                raise ServiceError("Rasten blir längre än passet")
+            entry = self.store.update_entry(run["id"], break_min=total)
+            self.add_log(f"Rast {minutes} min ({b_start:%H:%M}–{now:%H:%M})" + (f", totalt {total} min" if total != minutes else "")
+                         + (f" ({source})" if source else ""))
+        self.changed.set()
+        return {**entry, "break_from": calc.fmt(b_start), "break_to": calc.fmt(now), "added_min": minutes}
 
     async def select_job(self, job_id: int, update_running: bool = False) -> None:
         async with self.lock:
@@ -271,6 +318,7 @@ class Service:
             "month_min": month["worked_min"], "flex_min": week["flex_min"],
             "holiday": calc.Holidays(bool(self.settings["holidays"])).name(today),
             "warning": warn, "log": list(self.log)[-30:],
+            "round_min": self.round_step(),
             "mail_ready": bool(self.settings["smtp_host"] and self.settings.mail_recipients()),
         }
 
@@ -355,7 +403,7 @@ class Service:
                 return
 
     async def handle_event(self, data: dict) -> None:
-        """Händelse 'arbetstid' från HA: {action: checka_in|checka_ut|vaxla, jobb: namn}."""
+        """Händelse 'arbetstid' från HA: {action: checka_in|checka_ut|vaxla|byt_jobb|rast, jobb: namn, minuter: 30}."""
         action = str(data.get("action") or "").lower().replace("-", "_")
         name = str(data.get("jobb") or data.get("job") or "").strip()
         job = self.store.job_by_name(name) if name else None
@@ -372,6 +420,8 @@ class Service:
                     await self.check_out(source="Home Assistant")
                 else:
                     await self.check_in(job["id"] if job else None, source="Home Assistant")
+            elif action in ("rast", "break"):
+                await self.add_break(data.get("minuter") or data.get("minutes") or 30, source="Home Assistant")
             elif action in ("byt_jobb", "switch") and job:
                 await self.switch_job(job["id"], source="Home Assistant")
             else:
