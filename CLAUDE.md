@@ -22,7 +22,7 @@ All text i GUI, PDF och loggar är på svenska. Byggt 2026-12-13, med inspiratio
 - Tester: `cd arbetstid && python -m pytest tests` (kräver aiohttp, tzdata, fpdf2, pytest).
 - Demo: `DEMO=1 DATA_DIR=/tmp/x PORT=8098 python -m app.main` → http://127.0.0.1:8098 (exempeldata).
 - Vid ändring: höj `version` i `arbetstid/config.yaml` **och** `VERSION` i `app/main.py`, uppdatera `CHANGELOG.md`.
-- Publicering: GitHub-repot `Hackla86/ha-arbetstid`. Användaren pushar själv med `env -u SSH_ASKPASS git push origin main`
+- Publicering: GitHub-repot `Hackla86/ha-arbetstid`. Git sparar token i KWallet (credential.helper libsecret, 2026-12-14). Användaren pushar själv, första gången med `env -u SSH_ASKPASS git push origin main`
   (KWallet/ksshaskpass svarar annars med en gammal token). Token skrivs aldrig i chatten eller i filer.
 
 ## Status
